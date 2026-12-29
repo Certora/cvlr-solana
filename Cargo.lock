@@ -213,9 +213,12 @@ dependencies = [
  "solana-account-info",
  "solana-clock 3.2.1",
  "solana-cpi",
+ "solana-instruction 3.5.1",
  "solana-program-error",
  "solana-program-option",
  "solana-pubkey 3.0.0",
+ "solana-stable-layout",
+ "solana-system-interface",
 ]
 
 [[package]]
@@ -665,6 +668,7 @@ dependencies = [
  "five8",
  "five8_const",
  "serde",
+ "serde_derive",
  "sha2-const-stable",
  "solana-atomic-u64",
  "solana-define-syscall 5.2.0",
@@ -822,7 +826,9 @@ version = "4.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ea8442b67a58dd54d5497bfc6cd3106b00f9fe6f6877d33c271c3ec4672eedc"
 dependencies = [
+ "bincode",
  "borsh",
+ "serde",
  "solana-define-syscall 5.2.0",
  "solana-pubkey 4.4.0",
 ]
@@ -1055,7 +1061,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2e2d5311d0584af231c6c2b0503ba1c3aa50118ead4f503ab215ccbdd1ffac57"
 dependencies = [
  "num-traits",
+ "serde",
+ "serde_derive",
  "solana-address 2.9.0",
+ "solana-instruction 3.5.1",
  "solana-msg",
  "solana-program-error",
 ]
