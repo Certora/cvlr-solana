@@ -16,6 +16,8 @@
 //!   [`cvt_get_next_clock_slot`] models the clock slot; [`invoke!`] and
 //!   [`invoke_signed!`] replace CPIs; [`require_keys_eq!`] and
 //!   [`require_keys_neq!`] replace Anchor's checks.
+//! * **System Program.** [`system_program`] models the instructions that
+//!   programs invoke most. The Prover applies the models by itself.
 //!
 //! This release line is for `solana-program` 1.18. It has no SPL Token CPI
 //! mocks for the Prover to substitute, and no model of the Stake program: a
@@ -33,6 +35,7 @@ mod macros;
 mod nondet;
 pub mod pubkey;
 
+pub mod system_program;
 pub mod token;
 
 pub use clock::*;
