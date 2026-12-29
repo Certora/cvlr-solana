@@ -44,3 +44,10 @@ cvlr-mathint = { workspace = true }
 cvlr-log = { workspace = true }
 cvlr-early-panic = { workspace = true }
 cvlr-macros = { workspace = true }
+
+[[test]]
+name = "system_program"
+required-features = ["rt"]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

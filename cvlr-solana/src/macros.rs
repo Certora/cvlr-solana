@@ -60,7 +60,9 @@ macro_rules! require_keys_neq {
 /// error, with no effect on any account. The callee's effects, such as a token
 /// transfer, are not represented. Because the call no longer goes through
 /// `invoke`, the Prover's CPI substitution (see the `cvlr-spl-token` crate)
-/// does not apply to it either. To model a callee, call a model of it
+/// does not apply to it either. The models of
+/// [`system_program`](crate::system_program) apply only if the call is not
+/// summarized. To model a callee, call a model of it
 /// directly (e.g. `cvlr_solana::token::spl_token_transfer`) or mock the
 /// wrapper function with `#[cvlr::mock_fn]`.
 #[macro_export]

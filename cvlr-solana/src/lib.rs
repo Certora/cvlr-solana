@@ -16,6 +16,8 @@
 //!   [`cvt_get_next_clock_slot`] models the clock slot; [`invoke!`] and
 //!   [`invoke_signed!`] replace CPIs; [`require_keys_eq!`] and
 //!   [`require_keys_neq!`] replace Anchor's checks.
+//! * **System Program.** [`system_program`] models the instructions that
+//!   programs invoke most. The Prover applies the models by itself.
 //!
 //! SPL Token CPI mocks are in the `cvlr-spl-token` crate and a model of the
 //! Stake program is in `cvlr-solana-stake`.
@@ -31,6 +33,7 @@ mod macros;
 mod nondet;
 pub mod pubkey;
 
+pub mod system_program;
 pub mod token;
 
 pub use clock::*;

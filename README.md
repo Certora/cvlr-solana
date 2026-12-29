@@ -7,6 +7,7 @@ Solana-specific components of the [CVLR](https://github.com/Certora/cvlr) (Certo
 This library provides Solana-specific abstractions and models for formal verification of Solana programs. It includes:
 
 - **Core Solana primitives**: Account info handling, pubkeys, clock, and other Solana runtime abstractions
+- **System Program model**: `transfer`, `create_account`, `allocate` and `assign`, which the Prover applies to a program's own invocations
 - **SPL Token Program model**: Formal model of the SPL Token Program for verifying token operations
 - **Solana Stake Program model**: Formal model of the Solana Stake Program for verifying staking operations
 - **Nondeterministic values**: Support for symbolic execution and formal verification
@@ -23,6 +24,7 @@ Core Solana-specific functionality including:
 - Pubkey utilities and logging
 - Clock and time abstractions
 - Token account utilities
+- Models of System Program instructions
 - Nondeterministic value generation for verification
 
 ### `cvlr-spl-token`
