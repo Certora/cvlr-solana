@@ -12,8 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `Transfer` and `Allocate`. The Prover applies them to a program's own
     `invoke` and `invoke_signed` calls, with no option and no change to the
     program. It needs a Prover version that substitutes the
-    `sol_invoke_signed_rust` syscall, and the SDK's `invoke*` functions inlined.
+    `sol_invoke_signed_rust` syscall. The project's inlining file must inline the
+    SDK's `invoke*` functions, `AccountInfo::assign`, `AccountInfo::resize` and
+    `AccountInfo::original_data_len`.
     A rule that assumed such a call changes nothing may now fail.
+    A program built for Solana that refers to this crate now exports these models,
+    so refer to the crate only in a build for verification.
   - `system_program::cvlr_assume_owner_is_not_small`, for rules in which the new
     owner of an account is an arbitrary key.
 

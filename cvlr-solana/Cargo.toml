@@ -50,3 +50,15 @@ cvlr-mathint = { workspace = true }
 cvlr-log = { workspace = true }
 cvlr-early-panic = { workspace = true }
 cvlr-macros = { workspace = true }
+
+[dev-dependencies]
+solana-instruction = { workspace = true }
+solana-stable-layout = { workspace = true }
+solana-system-interface = { workspace = true, features = ["bincode"] }
+
+[[test]]
+name = "system_program"
+required-features = ["rt"]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
