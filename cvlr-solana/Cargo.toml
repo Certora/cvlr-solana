@@ -33,3 +33,10 @@ cvlr-asserts = { workspace = true }
 cvlr-nondet = { workspace = true }
 cvlr-mathint = { workspace = true }
 cvlr-log = { workspace = true }
+
+[[test]]
+name = "system_program"
+required-features = ["rt"]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

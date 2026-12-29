@@ -58,7 +58,9 @@ macro_rules! require_keys_neq {
 /// summaries (`cvlr_summaries_core.txt` in Certora's Solana template) treat
 /// `invoke_signed_unchecked` as returning an arbitrary result, `Ok` or an
 /// error, with no effect on any account. The callee's effects, such as a token
-/// transfer, are not represented. To model a callee, call a model of it
+/// transfer, are not represented. The models of
+/// [`system_program`](crate::system_program) apply only if the call is not
+/// summarized. To model a callee, call a model of it
 /// directly (e.g. `cvlr_solana::token::spl_token_transfer`) or mock the
 /// wrapper function with `#[cvlr::mock_fn]`.
 #[macro_export]
