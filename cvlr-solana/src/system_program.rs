@@ -16,15 +16,27 @@
 //! gets it by depending on this crate. Any other call to the syscall changes no
 //! account.
 //!
+//! These functions of the SDK must be inlined too, and not summarized. Otherwise the
+//! effect of a model can be missing:
+//!
+//! * `AccountInfo::assign`;
+//! * `AccountInfo::resize`, or `AccountInfo::realloc` on SDK 2.x and 1.18;
+//! * `AccountInfo::original_data_len`.
+//!
+//! A program built for Solana that refers to this crate exports the functions of this
+//! module, and they call a function that only the Prover defines. So refer to the
+//! crate only in a build for verification, for example with an optional dependency
+//! that a `certora` feature enables.
+//!
 //! The Prover finds these functions by their symbol names, and they have the
 //! signature of the syscall. Its choice of a function is a guess: the program and
 //! the instruction can differ on some paths. So each function checks both, and
 //! changes no account if they are not its own.
 //!
 //! A rule about the new owner of an account needs the Prover option
-//! `-solanaTACSoundSignedMath true`. Without it the Prover does not know the value of
-//! some constant keys, and can take two equal keys for different ones if an 8-byte
-//! word of theirs has its top bit set. The result of the rule can be wrong then.
+//! `-solanaTACSoundSignedMath true`. Without it the Prover represents a constant
+//! 8-byte word with the top bit set as a negative number, and can take two equal keys
+//! that have such a word for different ones. The result of the rule can be wrong then.
 //!
 //! `invoke` and `invoke_signed` loop over the accounts, so `loop_iter` must be large
 //! enough for them.
@@ -39,10 +51,26 @@
 //! * the System Program is among the accounts passed;
 //! * the data of an account passed to `Assign` is all zeros.
 //!
-//! New account data is arbitrary, while on chain it is all zeros.
+//! If an invocation fails for several reasons, the error can be for another of them
+//! than on chain.
 //!
 //! On chain, a failed invocation aborts the transaction. Here the caller
 //! receives an error, and what it changed before the call stays changed.
+//!
+//! # Safety
+//!
+//! The arguments of each function must be valid for the `sol_invoke_signed_rust`
+//! syscall:
+//!
+//! * `instruction` points to a `StableInstruction`, whose buffers are valid for reads;
+//! * `account_infos` points to `account_infos_len` valid `AccountInfo`s. It is aligned
+//!   and not null even if there are none.
+//!
+//! `CreateAccount`, `Assign` and `Allocate` also need each `AccountInfo` to point into
+//! memory with the layout in which the runtime passes accounts to a program: they
+//! write to its `owner`, and to its data's length and the padding after the data.
+//! [`cvlr_deserialize_nondet_accounts`](crate::cvlr_deserialize_nondet_accounts)
+//! gives such accounts.
 
 // The steps of a model are not inlined, so that the compiler can keep the accounts
 // in registers. An `&AccountInfo` found by key points to one of several accounts,
@@ -57,7 +85,8 @@ use cvlr_nondet::nondet;
 use solana_program::{
     account_info::AccountInfo,
     program_error::{
-        ProgramError, ACCOUNT_BORROW_FAILED, CUSTOM_ZERO, INCORRECT_PROGRAM_ID, INVALID_ARGUMENT,
+        ProgramError, ACCOUNT_BORROW_FAILED, ARITHMETIC_OVERFLOW, CUSTOM_ZERO,
+        INCORRECT_PROGRAM_ID, INVALID_ACCOUNT_DATA_REALLOC, INVALID_ARGUMENT,
         INVALID_INSTRUCTION_DATA, NOT_ENOUGH_ACCOUNT_KEYS,
     },
     pubkey::Pubkey,
@@ -66,7 +95,7 @@ use solana_program::{
 /// The instruction as the runtime reads it: `solana_program`'s
 /// `StableInstruction`.
 #[repr(C)]
-pub struct RawInstruction {
+struct RawInstruction {
     accounts: *const RawAccountMeta,
     accounts_capacity: u64,
     accounts_len: u64,
@@ -79,8 +108,8 @@ pub struct RawInstruction {
 #[repr(C)]
 struct RawAccountMeta {
     pubkey: Pubkey,
-    is_signer: bool,
-    is_writable: bool,
+    _is_signer: u8,
+    _is_writable: u8,
 }
 
 /// A failed instruction, as the value the syscall returns.
@@ -148,19 +177,27 @@ fn set_lamports(account: &AccountInfo, lamports: u64) -> ModelResult {
     }
 }
 
+/// The balance of an account to which [`set_lamports`] can then write.
+#[inline(always)]
+fn writable_balance(account: &AccountInfo) -> Result<u64, Failure> {
+    match account.try_borrow_mut_lamports() {
+        Ok(balance) => Ok(**balance),
+        Err(_) => Err(Failure(ACCOUNT_BORROW_FAILED)),
+    }
+}
+
+/// Changes both balances or neither. `from` and `to` must be different accounts.
 #[inline(never)]
 fn move_lamports(from: &AccountInfo, to: &AccountInfo, lamports: u64) -> ModelResult {
-    let from_after = balance(from)? - lamports;
-    let to_after = match balance(to)?.checked_add(lamports) {
+    let from_after = writable_balance(from)? - lamports;
+    let to_after = match writable_balance(to)?.checked_add(lamports) {
         Some(sum) => sum,
-        None => return Err(Failure(INVALID_ARGUMENT)),
+        None => return Err(Failure(ARITHMETIC_OVERFLOW)),
     };
     set_lamports(from, from_after)?;
     set_lamports(to, to_after)
 }
 
-/// Two `AccountInfo`s with one key are the same account on chain, but a rule may
-/// give them separate balances.
 #[inline(always)]
 fn transfer(from: &AccountInfo, to: &AccountInfo, lamports: u64) -> ModelResult {
     check_debit(from, lamports)?;
@@ -182,11 +219,11 @@ fn allocate(account: &AccountInfo, space: u64) -> ModelResult {
     }
     // `resize`, its replacement, needs `solana-program` 2.3.
     #[allow(deprecated)]
-    let reallocated = account.realloc(space as usize, false);
+    let reallocated = account.realloc(space as usize, true);
     match reallocated {
         Ok(()) => Ok(()),
         Err(ProgramError::AccountBorrowFailed) => Err(Failure(ACCOUNT_BORROW_FAILED)),
-        Err(_) => Err(INVALID_ACCOUNT_DATA_LENGTH),
+        Err(_) => Err(Failure(INVALID_ACCOUNT_DATA_REALLOC)),
     }
 }
 
@@ -217,9 +254,9 @@ fn create_account(
         return Err(ACCOUNT_ALREADY_IN_USE);
     }
     check_debit(from, lamports)?;
-    // The account would be paying for itself: it has no lamports, and `space`
-    // gives it data.
-    if from.key == to.key && (lamports > 0 || space > 0) {
+    // The account pays for itself. It has no lamports, so `lamports` is zero here, but
+    // an account with data cannot pay.
+    if from.key == to.key && space > 0 {
         return Err(Failure(INVALID_ARGUMENT));
     }
     allocate(to, space)?;
@@ -375,14 +412,14 @@ impl<'a, 'info> Invocation<'a, 'info> {
 
 #[inline(always)]
 unsafe fn run(
-    instruction: *const RawInstruction,
+    instruction: *const u8,
     account_infos: *const AccountInfo,
     account_infos_len: u64,
     discriminant: u32,
     model: impl FnOnce(Invocation) -> ModelResult,
 ) -> u64 {
     let invocation = Invocation {
-        instruction: &*instruction,
+        instruction: &*instruction.cast::<RawInstruction>(),
         account_infos: slice::from_raw_parts(account_infos, account_infos_len as usize),
     };
     if !invocation.is_system_instruction(discriminant) {
@@ -407,11 +444,11 @@ const ALLOCATE: u32 = 8;
 /// as its owner, and funds it from account 0.
 ///
 /// # Safety
-/// The arguments must be valid for the `sol_invoke_signed_rust` syscall.
-#[no_mangle]
+/// See [the module](self#safety).
+#[cfg_attr(target_os = "solana", no_mangle)]
 #[inline(never)]
 pub unsafe extern "C" fn cvlr_system_program_create_account(
-    instruction: *const RawInstruction,
+    instruction: *const u8,
     account_infos: *const AccountInfo,
     account_infos_len: u64,
     _signers_seeds: *const u8,
@@ -438,11 +475,11 @@ pub unsafe extern "C" fn cvlr_system_program_create_account(
 /// already is the new one.
 ///
 /// # Safety
-/// The arguments must be valid for the `sol_invoke_signed_rust` syscall.
-#[no_mangle]
+/// See [the module](self#safety).
+#[cfg_attr(target_os = "solana", no_mangle)]
 #[inline(never)]
 pub unsafe extern "C" fn cvlr_system_program_assign(
-    instruction: *const RawInstruction,
+    instruction: *const u8,
     account_infos: *const AccountInfo,
     account_infos_len: u64,
     _signers_seeds: *const u8,
@@ -461,11 +498,11 @@ pub unsafe extern "C" fn cvlr_system_program_assign(
 /// transfer from an account to itself changes nothing.
 ///
 /// # Safety
-/// The arguments must be valid for the `sol_invoke_signed_rust` syscall.
-#[no_mangle]
+/// See [the module](self#safety).
+#[cfg_attr(target_os = "solana", no_mangle)]
 #[inline(never)]
 pub unsafe extern "C" fn cvlr_system_program_transfer(
-    instruction: *const RawInstruction,
+    instruction: *const u8,
     account_infos: *const AccountInfo,
     account_infos_len: u64,
     _signers_seeds: *const u8,
@@ -484,11 +521,11 @@ pub unsafe extern "C" fn cvlr_system_program_transfer(
 /// Program.
 ///
 /// # Safety
-/// The arguments must be valid for the `sol_invoke_signed_rust` syscall.
-#[no_mangle]
+/// See [the module](self#safety).
+#[cfg_attr(target_os = "solana", no_mangle)]
 #[inline(never)]
 pub unsafe extern "C" fn cvlr_system_program_allocate(
-    instruction: *const RawInstruction,
+    instruction: *const u8,
     account_infos: *const AccountInfo,
     account_infos_len: u64,
     _signers_seeds: *const u8,
