@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     so refer to the crate only in a build for verification.
   - `system_program::cvlr_assume_owner_is_not_small`, for rules in which the new
     owner of an account is an arbitrary key.
+### Fixed
+  - `token::spl_close_account` rejected a close into a different destination
+    and accepted a close into the account itself. The Token program does the
+    opposite, so a rule closing a token account into another account saw an
+    error where the program succeeds on chain.
 
 ## [0.6.1] - 2026-11-12
 ### Fixed

@@ -60,5 +60,10 @@ solana-system-interface = { workspace = true, features = ["bincode"] }
 name = "system_program"
 required-features = ["rt"]
 
+[[test]]
+name = "token"
+required-features = ["rt"]
+
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
+
