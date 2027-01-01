@@ -205,20 +205,16 @@ pub fn spl_burn<'a>(
 /// Summary for SPL Token close_account instruction
 ///
 /// Returns `Err(ProgramError::InvalidAccountData)` if `src_info` and
-/// `dst_info` have **different** keys, or if the source's token amount is
+/// `dst_info` have the **same** key, as the Token program rejects a close
+/// into the account being closed, or if the source's token amount is
 /// non-zero; otherwise returns `Ok(())`. It changes no account: lamports are
 /// not moved to the destination and the source is not closed or cleared.
-///
-/// Note that the key check is the reverse of the Token program's, which
-/// rejects a close whose source and destination are the *same* account. As
-/// written, this model succeeds only for self-closes, so a rule that closes a
-/// token account into a different destination sees an error.
 pub fn spl_close_account<'a>(
     src_info: &AccountInfo<'a>,
     dst_info: &AccountInfo<'a>,
     _authority_info: &AccountInfo<'a>,
 ) -> ProgramResult {
-    if src_info.key != dst_info.key {
+    if src_info.key == dst_info.key {
         return Err(ProgramError::InvalidAccountData);
     }
 
